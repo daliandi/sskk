@@ -71,12 +71,16 @@
       <!-- 商品列表 -->
       <div v-else class="products-grid">
         <div v-for="product in products" :key="product.id" class="product-card">
-          <div class="product-image">
-            <span class="product-emoji">{{ product.emoji }}</span>
-          </div>
+          <router-link :to="'/product/' + product.id" class="product-image-link">
+            <div class="product-image">
+              <span class="product-emoji">{{ product.emoji }}</span>
+            </div>
+          </router-link>
           <div class="product-info">
-            <div class="product-category">{{ product.category }}</div>
-            <h3 class="product-name">{{ product.name }}</h3>
+            <router-link :to="'/product/' + product.id" class="product-name-link">
+              <div class="product-category">{{ product.category }}</div>
+              <h3 class="product-name">{{ product.name }}</h3>
+            </router-link>
             <p class="product-desc">{{ product.description }}</p>
             <div class="product-footer">
               <span class="product-price">¥{{ product.price.toFixed(2) }}</span>
@@ -528,6 +532,16 @@ onMounted(() => {
   font-weight: 600;
   margin: 0 0 8px 0;
   color: #333;
+}
+
+.product-image-link {
+  text-decoration: none;
+}
+.product-name-link {
+  text-decoration: none;
+}
+.product-name-link:hover .product-name {
+  color: #667eea;
 }
 
 .product-desc {
