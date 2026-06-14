@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>无人机信息管理系统</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.4.27/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.7.2/dist/axios.min.js"></script>
+  <style>
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      padding-bottom: 50px;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    .app-header {
+      background: rgba(0, 0, 0, 0.2);
+      padding: 20px;
+      text-align: center;
+    }
+
+    .header-content h1 {
+      color: white;
+      font-size: 1.8rem;
+      margin: 0;
+    }
+
+    .header-subtitle {
+      color: rgba(255, 255, 255, 0.8);
+      margin: 5px 0 0 0;
+      font-size: 0.9rem;
+    }
+
+    .main-content {
+      max-width: 1200px;
+      margin: 30px auto;
+      padding: 0 20px;
+    }
+
+    .stats-row {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .stat-card {
+      flex: 1;
+      min-width: 200px;
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    }
+
+    .stat-icon {
+      font-size: 2rem;
+      margin-right: 15px;
+    }
+
+    .stat-info {
+      flex: 1;
+    }
+
+    .stat-number {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: #667eea;
+    }
+
+    .stat-label {
+      font-size: 0.85rem;
+      color: #666;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+
+    .search-box {
+      flex: 1;
+      max-width: 400px;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 10px 20px;
+      border: 2px solid #667eea;
+      border-radius: 25px;
+      font-size: 1rem;
+      transition: all 0.3s;
+      box-sizing: border-box;
+    }
+
+    .search-box input:focus {
+      outline: none;
+      box-shadow: 0 0 15px rgba(102, 126, 234, 0.3);
+    }
+
+    .btn {
+      padding: 10px 25px;
+      border-radius: 25px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.3s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-secondary {
+      background: #6c757d;
+      color: white;
+    }
+
+    .btn-secondary:hover {
+      background: #5a6268;
+    }
+
+    .table-container {
+      background: white;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    }
+
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .table thead {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    .table th,
+    .table td {
+      padding: 15px;
+      text-align: left;
+      border-bottom: 1px solid #eee;
+    }
+
+    .table th {
+      font-weight: 600;
+    }
+
+    .table tbody tr:hover {
+      background: #f8f9ff;
+    }
+
+    .btn-sm {
+      padding: 5px 12px;
+      font-size: 0.85rem;
+      margin-right: 5px;
+    }
+
+    .btn-outline-primary {
+      border: 2px solid #667eea;
+      color: #667eea;
+      background: transparent;
+    }
+
+    .btn-outline-primary:hover {
+      background: #667eea;
+      color: white;
+    }
+
+    .btn-outline-danger {
+      border: 2px solid #dc3545;
+      color: #dc3545;
+      background: transparent;
+    }
+
+    .btn-outline-danger:hover {
+      background: #dc3545;
+      color: white;
+    }
+
+    .btn-outline-info {
+      border: 2px solid #17a2b8;
+      color: #17a2b8;
+      background: transparent;
+    }
+
+    .btn-outline-info:hover {
+      background: #17a2b8;
+      color: white;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .modal-content {
+      background: white;
+      border-radius: 15px;
+      width: 90%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-radius: 15px 15px 0 0;
+    }
+
+    .modal-header h3 {
+      margin: 0;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      color: white;
+      font-size: 1.5rem;
+      cursor: pointer;
+    }
+
+    .modal-body {
+      padding: 25px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #555;
+    }
+
+    .required {
+      color: red;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 1rem;
+      transition: all 0.3s;
+      box-sizing: border-box;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 10px rgba(102, 126, 234, 0.2);
+    }
+
+    .ai-hint {
+      background: linear-gradient(135deg, #e8f5e9 0%, #f3e5f5 100%);
+      border: 2px dashed #667eea;
+      border-radius: 10px;
+      padding: 15px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+    }
+
+    .ai-hint span:first-child {
+      font-size: 1.5rem;
+      margin-right: 10px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .ai-modal {
+      max-width: 700px;
+    }
+
+    .drone-name {
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: #667eea;
+      margin-bottom: 15px;
+    }
+
+    .ai-json {
+      background: #f8f9ff;
+      padding: 20px;
+      border-radius: 10px;
+      max-height: 400px;
+      overflow-y: auto;
+      font-family: 'Consolas', 'Monaco', monospace;
+      font-size: 0.9rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .message {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      padding: 15px 25px;
+      border-radius: 10px;
+      color: white;
+      font-weight: 600;
+      z-index: 2000;
+      animation: slideIn 0.3s ease;
+    }
+
+    .message.success {
+      background: #28a745;
+    }
+
+    .message.error {
+      background: #dc3545;
+    }
+
+    @keyframes slideIn {
+      from {
+        transform: translateX(100%);
+        opacity: 0;
+      }
+
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+
+    .tech-badge {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      margin-right: 5px;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="app">
+    <!-- 头部 -->
+    <header class="app-header">
+      <div class="header-content">
+        <h1> 🚁 无人机信息管理系统</h1>
+        <p class="header-subtitle">
+          <span class="tech-badge">Spring Boot 2.2</span>
+          <span class="tech-badge">MyBatis</span>
+          <span class="tech-badge">Vue 3</span>
+          <span class="tech-badge">REST API</span>
+          <span class="tech-badge">SQLite</span>
+        </p>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- 统计卡片 -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <span class="stat-icon">📊</span>
+          <div class="stat-info">
+            <div class="stat-number">{{ drones.length }}</div>
+            <div class="stat-label">无人机总数</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon">💾</span>
+          <div class="stat-info">
+            <div class="stat-number">{{ apiStatus }}</div>
+            <div class="stat-label">API 状态</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 搜索和操作栏 -->
+      <div class="toolbar">
+        <div class="search-box">
+          <input v-model="searchKeyword" type="text" placeholder="🔍 搜索无人机名称或序列号..." class="form-control" />
+        </div>
+        <button @click="showAddModal = true" class="btn btn-primary">
+          ➕ 新增无人机
+        </button>
+      </div>
+
+      <!-- 数据表格 -->
+      <div class="table-container">
+        <table class="table table-hover">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>无人机名称</th>
+              <th>序列号</th>
+              <th>AI属性</th>
+              <th>创建时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="drone in filteredDrones" :key="drone.id">
+              <td>{{ drone.id }}</td>
+              <td>{{ drone.name }}</td>
+              <td><code>{{ drone.serialNumber }}</code></td>
+              <td>
+                <button @click="viewAiAttributes(drone)" class="btn btn-sm btn-outline-info">
+                  🤖 查看
+                </button>
+              </td>
+              <td>{{ formatDate(drone.createdAt) }}</td>
+              <td>
+                <button @click="editDrone(drone)" class="btn btn-sm btn-outline-primary">
+                  ✏️ 编辑
+                </button>
+                <button @click="deleteDrone(drone.id)" class="btn btn-sm btn-outline-danger">
+                  🗑️ 删除
+                </button>
+              </td>
+            </tr>
+            <tr v-if="filteredDrones.length === 0">
+              <td colspan="6" class="text-center text-muted py-4">
+                <span style="font-size: 2rem;">📭</span>
+                <p>暂无数据</p>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+
+    <!-- 新增/编辑弹窗 -->
+    <div v-if="showAddModal || editingDrone" class="modal-overlay" @click.self="closeModal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>{{ editingDrone ? '✏️ 编辑无人机' : '➕ 新增无人机' }}</h3>
+          <button @click="closeModal" class="close-btn">✕</button>
+        </div>
+        <div class="modal-body">
+          <form @submit.prevent="saveDrone">
+            <input type="hidden" v-model="formData.id" />
+            <div class="form-group">
+              <label>无人机名称 <span class="required">*</span></label>
+              <input v-model="formData.name" type="text" class="form-control" placeholder="例如：DJI Mavic 3" required />
+            </div>
+            <div class="form-group">
+              <label>序列号 <span class="required">*</span></label>
+              <input v-model="formData.serialNumber" type="text" class="form-control" placeholder="唯一序列号" required />
+            </div>
+            <div class="form-group">
+              <label>备注</label>
+              <textarea v-model="formData.remark" class="form-control" rows="2" placeholder="可选填写备注信息"></textarea>
+            </div>
+            <div class="ai-hint">
+              <span>🤖</span>
+              <span>保存时，AI 将根据名称自动生成无人机属性</span>
+            </div>
+            <div class="modal-footer">
+              <button type="button" @click="closeModal" class="btn btn-secondary">
+                取消
+              </button>
+              <button type="submit" class="btn btn-primary">
+                💾 {{ editingDrone ? '更新' : '保存' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI属性查看弹窗 -->
+    <div v-if="viewingAiDrone" class="modal-overlay" @click.self="viewingAiDrone = null">
+      <div class="modal-content ai-modal">
+        <div class="modal-header">
+          <h3>🤖 AI 生成的无人机属性</h3>
+          <button @click="viewingAiDrone = null" class="close-btn">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="drone-name">{{ viewingAiDrone.name }}</div>
+          <pre class="ai-json">{{ viewingAiDrone.aiAttributes }}</pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- 消息提示 -->
+    <div v-if="message" :class="['message', message.type]">
+      {{ message.text }}
+    </div>
+  </div>
+
+  <script>
+    // 从Vue 3中解构出需要的响应式API
+    const { ref, computed, onMounted } = Vue
+
+    // API基础路径，所有无人机接口都基于这个路径
+    const API_BASE = '/api/drones'
+
+    // ============ 响应式状态变量 ============
+    const drones = ref([])                  // 无人机列表数据
+    const searchKeyword = ref('')           // 搜索关键词
+    const showAddModal = ref(false)         // 是否显示新增弹窗
+    const editingDrone = ref(null)          // 当前正在编辑的无人机
+    const viewingAiDrone = ref(null)        // 当前正在查看AI属性的无人机
+    const apiStatus = ref('连接中...')      // API连接状态显示
+    const message = ref(null)               // 消息提示内容
+
+    // 表单数据对象（新增/编辑共用）
+    const formData = ref({
+      id: null,
+      name: '',
+      serialNumber: '',
+      remark: ''
+    })
+
+    // ============ 计算属性 ============
+    // 根据搜索关键词过滤无人机列表
+    const filteredDrones = computed(() => {
+      // 如果没有搜索关键词，直接返回全部数据
+      if (!searchKeyword.value) return drones.value
+      // 转为小写进行模糊匹配
+      const keyword = searchKeyword.value.toLowerCase()
+      return drones.value.filter(
+        d => d.name.toLowerCase().includes(keyword) ||      // 匹配名称
+          d.serialNumber.toLowerCase().includes(keyword) // 匹配序列号
+      )
+    })
+
+    // ============ API请求函数 ============
+    // 获取无人机列表
+    const fetchDrones = async () => {
+      try {
+        apiStatus.value = '连接中...'
+        // 发送GET请求获取所有无人机
+        const response = await axios.get(API_BASE)
+        drones.value = response.data
+        apiStatus.value = '✓ 已连接'
+      } catch (error) {
+        apiStatus.value = '✗ 连接失败'
+        showMessage('获取数据失败: ' + error.message, 'error')
+      }
+    }
+
+    // 保存无人机（新增或更新）
+    const saveDrone = async () => {
+      try {
+        // 构建请求数据
+        const data = {
+          name: formData.value.name,
+          serialNumber: formData.value.serialNumber,
+          remark: formData.value.remark
+        }
+
+        // 判断是新增还是更新操作
+        if (editingDrone.value) {
+          // 更新操作：发送PUT请求
+          await axios.put(`${API_BASE}/${formData.value.id}`, data)
+          showMessage('无人机更新成功，AI已刷新属性', 'success')
+        } else {
+          // 新增操作：发送POST请求
+          await axios.post(API_BASE, data)
+          showMessage('无人机创建成功，AI已生成属性', 'success')
+        }
+
+        // 关闭弹窗并刷新列表
+        closeModal()
+        await fetchDrones()
+      } catch (error) {
+        showMessage('保存失败: ' + error.message, 'error')
+      }
+    }
+
+    // 删除无人机
+    const deleteDrone = async (id) => {
+      // 二次确认
+      if (!confirm('确定要删除这个无人机吗？')) return
+      try {
+        // 发送DELETE请求
+        await axios.delete(`${API_BASE}/${id}`)
+        showMessage('无人机删除成功', 'success')
+        // 刷新列表
+        await fetchDrones()
+      } catch (error) {
+        showMessage('删除失败: ' + error.message, 'error')
+      }
+    }
+
+    // ============ UI交互函数 ============
+    // 编辑无人机：填充表单数据
+    const editDrone = (drone) => {
+      editingDrone.value = drone
+      // 将选中的无人机数据填充到表单
+      formData.value = {
+        id: drone.id,
+        name: drone.name,
+        serialNumber: drone.serialNumber,
+        remark: drone.remark || ''
+      }
+    }
+
+    // 查看AI生成的属性
+    const viewAiAttributes = (drone) => {
+      viewingAiDrone.value = drone
+    }
+
+    // 关闭弹窗并重置表单
+    const closeModal = () => {
+      showAddModal.value = false
+      editingDrone.value = null
+      // 重置表单为初始状态
+      formData.value = { id: null, name: '', serialNumber: '', remark: '' }
+    }
+
+    // 格式化日期显示
+    const formatDate = (date) => {
+      if (!date) return '—'
+      return new Date(date).toLocaleString('zh-CN')
+    }
+
+    // 显示消息提示（自动消失）
+    const showMessage = (text, type) => {
+      message.value = { text, type }
+      // 3秒后自动消失
+      setTimeout(() => {
+        message.value = null
+      }, 3000)
+    }
+
+    onMounted(() => {
+      fetchDrones()
+    })
+
+    Vue.createApp({
+      setup() {
+        return {
+          drones,
+          searchKeyword,
+          showAddModal,
+          editingDrone,
+          viewingAiDrone,
+          apiStatus,
+          message,
+          formData,
+          filteredDrones,
+          fetchDrones,
+          saveDrone,
+          editDrone,
+          deleteDrone,
+          viewAiAttributes,
+          closeModal,
+          formatDate
+        }
+      }
+    }).mount('#app')
+  </script>
+</body>
+
+</html>
