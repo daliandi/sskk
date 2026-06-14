@@ -4,7 +4,7 @@
     <header class="app-header">
       <div class="header-content">
         <h1>电商商城系统</h1>
-        <p class="header-subtitle">Vue 3 · Pinia · Vue Router · REST API</p>
+        <p class="header-subtitle">Vue 3 · Pinia · Vue Router · REST API · 分页查询</p>
       </div>
       <nav class="header-nav">
         <router-link to="/" class="nav-link">首页</router-link>
@@ -23,7 +23,7 @@
         <div class="stat-card">
           <span class="stat-icon">📦</span>
           <div class="stat-info">
-            <div class="stat-number">{{ products.length }}</div>
+            <div class="stat-number">{{ pagination.total }}</div>
             <div class="stat-label">商品总数</div>
           </div>
         </div>
@@ -43,25 +43,39 @@
         </div>
       </div>
 
-      <!-- 搜索和操作栏 -->
+      <!-- 搜索和筛选栏 -->
       <div class="toolbar">
         <div class="search-box">
           <input
             v-model="searchKeyword"
+            @keyup.enter="handleSearch"
             type="text"
             placeholder="搜索商品名称..."
             class="form-control"
           />
         </div>
+        <div class="category-filter">
+          <select v-model="selectedCategory" @change="handleCategoryChange" class="form-select">
+            <option v-for="cat in categories" :key="cat" :value="cat">{{ cat }}</option>
+          </select>
+        </div>
+        <button @click="handleSearch" class="btn btn-search">🔍 搜索</button>
+      </div>
+
+      <!-- 加载状态 -->
+      <div v-if="loading" class="loading-state">
+        <div class="loading-spinner-large"></div>
+        <p>加载商品中...</p>
       </div>
 
       <!-- 商品列表 -->
-      <div class="products-grid">
-        <div v-for="product in filteredProducts" :key="product.id" class="product-card">
+      <div v-else class="products-grid">
+        <div v-for="product in products" :key="product.id" class="product-card">
           <div class="product-image">
             <span class="product-emoji">{{ product.emoji }}</span>
           </div>
           <div class="product-info">
+            <div class="product-category">{{ product.category }}</div>
             <h3 class="product-name">{{ product.name }}</h3>
             <p class="product-desc">{{ product.description }}</p>
             <div class="product-footer">
@@ -74,9 +88,39 @@
         </div>
       </div>
 
-      <div v-if="filteredProducts.length === 0" class="empty-state">
+      <!-- 空状态 -->
+      <div v-if="!loading && products.length === 0" class="empty-state">
         <span style="font-size: 3rem;">📭</span>
         <p>暂无商品</p>
+      </div>
+
+      <!-- 分页控件 -->
+      <div v-if="!loading && pagination.pages > 1" class="pagination">
+        <button
+          @click="goToPage(pagination.pageNum - 1)"
+          :disabled="pagination.pageNum <= 1"
+          class="page-btn"
+        >
+          上一页
+        </button>
+        <div class="page-numbers">
+          <button
+            v-for="page in visiblePages"
+            :key="page"
+            @click="goToPage(page)"
+            :class="['page-number', { active: page === pagination.pageNum }]"
+          >
+            {{ page }}
+          </button>
+        </div>
+        <button
+          @click="goToPage(pagination.pageNum + 1)"
+          :disabled="pagination.pageNum >= pagination.pages"
+          class="page-btn"
+        >
+          下一页
+        </button>
+        <span class="page-info">第 {{ pagination.pageNum }} / {{ pagination.pages }} 页 (共 {{ pagination.total }} 条)</span>
       </div>
     </main>
 
@@ -88,53 +132,144 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCartStore } from '../stores/cart'
 import { useUserStore } from '../stores/user'
-import { getProducts } from '../api/products'
+import { getProducts, getCategories } from '../api/products'
+import { getMockProducts, getMockCategories } from '../api/mock'
 
 const router = useRouter()
 const cartStore = useCartStore()
 const userStore = useUserStore()
+
 const searchKeyword = ref('')
-const message = ref(null)
-
-// Fallback mock data
-const fallbackProducts = [
-  { id: 1, name: '智能手机', description: '高性能旗舰手机，搭载最新处理器', price: 3999.00, emoji: '📱' },
-  { id: 2, name: '笔记本电脑', description: '轻薄便携，办公娱乐两不误', price: 5999.00, emoji: '💻' },
-  { id: 3, name: '无线耳机', description: '降噪功能，音质出众', price: 899.00, emoji: '🎧' },
-  { id: 4, name: '智能手表', description: '健康监测，运动追踪', price: 1299.00, emoji: '⌚' },
-  { id: 5, name: '平板电脑', description: '大屏体验，创作利器', price: 3299.00, emoji: '📲' },
-  { id: 6, name: '游戏手柄', description: '人体工学设计，精准操控', price: 399.00, emoji: '🎮' },
-  { id: 7, name: '蓝牙音箱', description: '高保真音质，便携设计', price: 299.00, emoji: '🔊' },
-  { id: 8, name: '移动电源', description: '大容量，快充支持', price: 149.00, emoji: '🔋' }
-]
-
+const selectedCategory = ref('全部')
+const categories = ref(['全部'])
 const products = ref([])
+const loading = ref(false)
+const message = ref(null)
+const useMock = ref(false)
 
-const filteredProducts = computed(() => {
-  if (!searchKeyword.value) return products.value
-  const keyword = searchKeyword.value.toLowerCase()
-  return products.value.filter(
-    p => p.name.toLowerCase().includes(keyword) ||
-         p.description.toLowerCase().includes(keyword)
-  )
+const pagination = ref({
+  pageNum: 1,
+  pageSize: 8,
+  total: 0,
+  pages: 0
 })
 
-const fetchProducts = async () => {
+// Compute visible page numbers
+const visiblePages = computed(() => {
+  const current = pagination.value.pageNum
+  const total = pagination.value.pages
+  const pages = []
+  const maxVisible = 5
+
+  let start = Math.max(1, current - Math.floor(maxVisible / 2))
+  let end = Math.min(total, start + maxVisible - 1)
+
+  if (end - start + 1 < maxVisible) {
+    start = Math.max(1, end - maxVisible + 1)
+  }
+
+  for (let i = start; i <= end; i++) {
+    pages.push(i)
+  }
+  return pages
+})
+
+// Fetch categories
+const fetchCategories = async () => {
   try {
-    const res = await getProducts()
-    if (res.code === 200 && res.data && res.data.length > 0) {
-      products.value = res.data
-    } else {
-      products.value = fallbackProducts
+    const res = await getCategories()
+    if (res.code === 200 && res.data) {
+      categories.value = res.data
     }
   } catch (err) {
-    // API failed, use fallback mock data
-    products.value = fallbackProducts
+    // Fallback to mock categories
+    const mockRes = await getMockCategories()
+    if (mockRes.code === 200) {
+      categories.value = mockRes.data
+    }
   }
+}
+
+// Fetch products with pagination
+const fetchProducts = async () => {
+  loading.value = true
+  try {
+    const params = {
+      pageNum: pagination.value.pageNum,
+      pageSize: pagination.value.pageSize,
+      category: selectedCategory.value === '全部' ? '' : selectedCategory.value,
+      keyword: searchKeyword.value
+    }
+
+    let res
+    if (useMock.value) {
+      res = await getMockProducts(params)
+    } else {
+      try {
+        res = await getProducts(params)
+        if (res.code !== 200 || !res.data) {
+          throw new Error('API返回数据异常')
+        }
+      } catch (apiErr) {
+        // API failed, switch to mock mode
+        useMock.value = true
+        res = await getMockProducts(params)
+      }
+    }
+
+    if (res.code === 200) {
+      const data = res.data
+      if (Array.isArray(data)) {
+        // Backend returns array directly (non-paginated)
+        products.value = data
+        pagination.value.total = data.length
+        pagination.value.pages = 1
+      } else if (data.list) {
+        // Backend returns paginated data
+        products.value = data.list
+        pagination.value.total = data.total || 0
+        pagination.value.pages = data.pages || 1
+      } else {
+        products.value = []
+        pagination.value.total = 0
+        pagination.value.pages = 0
+      }
+    } else {
+      products.value = []
+      pagination.value.total = 0
+      pagination.value.pages = 0
+    }
+  } catch (err) {
+    console.error('获取商品失败:', err)
+    products.value = []
+    pagination.value.total = 0
+    pagination.value.pages = 0
+  } finally {
+    loading.value = false
+  }
+}
+
+// Go to specific page
+const goToPage = (page) => {
+  if (page < 1 || page > pagination.value.pages) return
+  pagination.value.pageNum = page
+  fetchProducts()
+}
+
+// Handle search
+const handleSearch = () => {
+  pagination.value.pageNum = 1
+  fetchProducts()
+}
+
+// Handle category change
+const handleCategoryChange = () => {
+  pagination.value.pageNum = 1
+  fetchProducts()
 }
 
 const addToCart = (product) => {
@@ -155,6 +290,7 @@ const showMessage = (text, type) => {
 }
 
 onMounted(() => {
+  fetchCategories()
   fetchProducts()
 })
 </script>
@@ -261,18 +397,19 @@ onMounted(() => {
 
 .toolbar {
   display: flex;
-  justify-content: space-between;
+  gap: 15px;
   align-items: center;
   background: white;
   padding: 20px;
   border-radius: 12px;
   margin-bottom: 20px;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  flex-wrap: wrap;
 }
 
 .search-box {
   flex: 1;
-  max-width: 400px;
+  min-width: 200px;
 }
 
 .search-box input {
@@ -287,6 +424,58 @@ onMounted(() => {
 .search-box input:focus {
   outline: none;
   box-shadow: 0 0 15px rgba(102, 126, 234, 0.3);
+}
+
+.category-filter {
+  min-width: 120px;
+}
+
+.category-filter select {
+  padding: 10px 15px;
+  border: 2px solid #667eea;
+  border-radius: 25px;
+  font-size: 1rem;
+  background: white;
+  cursor: pointer;
+  outline: none;
+}
+
+.btn-search {
+  padding: 10px 24px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 25px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.btn-search:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+}
+
+.loading-state {
+  text-align: center;
+  padding: 80px 20px;
+  color: white;
+}
+
+.loading-spinner-large {
+  width: 40px;
+  height: 40px;
+  border: 3px solid rgba(255, 255, 255, 0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+  margin: 0 auto 15px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .products-grid {
@@ -321,6 +510,17 @@ onMounted(() => {
 
 .product-info {
   padding: 20px;
+}
+
+.product-category {
+  display: inline-block;
+  padding: 4px 12px;
+  background: #f0f0f0;
+  color: #667eea;
+  font-size: 0.8rem;
+  border-radius: 15px;
+  margin-bottom: 8px;
+  font-weight: 600;
 }
 
 .product-name {
@@ -369,6 +569,73 @@ onMounted(() => {
   text-align: center;
   padding: 60px;
   color: white;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-top: 30px;
+  padding: 20px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  flex-wrap: wrap;
+}
+
+.page-btn {
+  padding: 8px 16px;
+  background: #f0f0f0;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.3s;
+}
+
+.page-btn:hover:not(:disabled) {
+  background: #667eea;
+  color: white;
+}
+
+.page-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.page-numbers {
+  display: flex;
+  gap: 5px;
+}
+
+.page-number {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f0f0f0;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.3s;
+}
+
+.page-number:hover {
+  background: #667eea;
+  color: white;
+}
+
+.page-number.active {
+  background: #667eea;
+  color: white;
+}
+
+.page-info {
+  color: #666;
+  font-size: 0.9rem;
 }
 
 .message {

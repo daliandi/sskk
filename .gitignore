@@ -1,0 +1,11 @@
+node_modules/
+target/
+*.class
+*.jar
+*.war
+.idea/
+.vscode/
+*.iml
+.DS_Store
+data/
+*.db
