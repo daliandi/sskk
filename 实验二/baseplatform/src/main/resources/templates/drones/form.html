@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title th:text="${formTitle}">无人机表单</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/4.6.2/css/bootstrap.min.css}"/>
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding-bottom: 50px;
+        }
+        .form-container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            padding: 40px;
+            margin-top: 30px;
+            max-width: 800px;
+        }
+        .form-header {
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 15px;
+            margin-bottom: 30px;
+        }
+        .form-title {
+            color: #333;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+        .tech-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            margin-right: 5px;
+        }
+        .form-section {
+            background: #f8f9ff;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 25px;
+            border-left: 4px solid #667eea;
+        }
+        .ai-section {
+            background: linear-gradient(135deg, #e8f5e9 0%, #f3e5f5 100%);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 25px;
+            border-left: 4px solid #4caf50;
+        }
+        .section-title {
+            color: #667eea;
+            font-weight: 600;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+        .ai-title {
+            color: #4caf50;
+            font-weight: 600;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+        .form-control {
+            border-radius: 8px;
+            border: 2px solid #e0e0e0;
+            transition: all 0.3s;
+        }
+        .form-control:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 10px rgba(102, 126, 234, 0.2);
+        }
+        .btn-custom-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            padding: 10px 30px;
+            border-radius: 25px;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+        .btn-custom-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+            color: white;
+        }
+        .btn-custom-secondary {
+            background: #6c757d;
+            border: none;
+            color: white;
+            padding: 10px 25px;
+            border-radius: 25px;
+            transition: all 0.3s;
+        }
+        .btn-custom-secondary:hover {
+            background: #5a6268;
+            color: white;
+        }
+        .form-label {
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 5px;
+        }
+        .ai-info-box {
+            background: linear-gradient(135deg, #e0e7ff 0%, #f0e7ff 100%);
+            border: 2px dashed #667eea;
+            border-radius: 10px;
+            padding: 15px 20px;
+            margin: 20px 0;
+        }
+        .ai-info-box strong {
+            color: #667eea;
+        }
+        .ai-card {
+            background: white;
+            border-radius: 8px;
+            padding: 12px 15px;
+            margin-bottom: 8px;
+            border: 1px solid #e0e0e0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .ai-card-label {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 2px;
+        }
+        .ai-card-value {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #333;
+        }
+        .ai-icon {
+            font-size: 1.5rem;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="form-container">
+        <div class="form-header">
+            <h2 class="form-title" th:text="${formTitle}">无人机表单</h2>
+            <p class="text-muted mb-2">
+                <span class="tech-badge">Spring Boot 2.2</span>
+                <span class="tech-badge">MyBatis</span>
+                <span class="tech-badge">Shiro</span>
+                <span class="tech-badge">Bootstrap 4</span>
+                <span class="tech-badge">Vue 3</span>
+                <span class="tech-badge" th:text="'DB: ' + ${activeDbProfile}">DB</span>
+            </p>
+        </div>
+
+        <form th:object="${drone}"
+              th:action="${drone.id == null} ? @{/drones} : @{/drones/update}"
+              method="post">
+
+            <input type="hidden" th:field="*{id}"/>
+
+            <div class="form-section">
+                <h5 class="section-title"> 📝 基本信息</h5>
+                
+                <div class="form-group row">
+                    <label class="col-sm-3 col-form-label form-label">无人机名称 <span style="color: red;">*</span></label>
+                    <div class="col-sm-9">
+                        <input class="form-control" th:classappend="${#fields.hasErrors('name')} ? 'is-invalid'"
+                               th:field="*{name}" placeholder="例如：DJI Mavic 3"/>
+                        <div class="invalid-feedback" th:if="${#fields.hasErrors('name')}" th:errors="*{name}">错误</div>
+                    </div>
+                </div>
+
+                <div class="form-group row">
+                    <label class="col-sm-3 col-form-label form-label">序列号 <span style="color: red;">*</span></label>
+                    <div class="col-sm-9">
+                        <input class="form-control" th:classappend="${#fields.hasErrors('serialNumber')} ? 'is-invalid'"
+                               th:field="*{serialNumber}" placeholder="唯一序列号"/>
+                        <div class="invalid-feedback" th:if="${#fields.hasErrors('serialNumber')}"
+                             th:errors="*{serialNumber}">错误</div>
+                    </div>
+                </div>
+
+                <div class="form-group row">
+                    <label class="col-sm-3 col-form-label form-label">备注</label>
+                    <div class="col-sm-9">
+                        <textarea class="form-control" rows="2" th:field="*{remark}" placeholder="可选填写备注信息"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ai-section">
+                <h5 class="ai-title"> 🤖 AI 智能生成属性</h5>
+                <p class="text-muted text-sm mb-3">
+                    系统将根据您填写的名称和序列号，自动分析并生成完整的无人机规格属性。
+                    AI 会识别机型系列、推断性能参数，无需手动填写！
+                </p>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="ai-card">
+                            <div class="ai-card-label">机型系列</div>
+                            <div class="ai-card-value">由 AI 自动识别</div>
+                        </div>
+                        <div class="ai-card">
+                            <div class="ai-card-label">空机重量</div>
+                            <div class="ai-card-value">由 AI 自动计算</div>
+                        </div>
+                        <div class="ai-card">
+                            <div class="ai-card-label">最大起飞重量</div>
+                            <div class="ai-card-value">由 AI 自动计算</div>
+                        </div>
+                        <div class="ai-card">
+                            <div class="ai-card-label">续航时间</div>
+                            <div class="ai-card-value">由 AI 自动推断</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="ai-card">
+                            <div class="ai-card-label">电池容量</div>
+                            <div class="ai-card-value">由 AI 自动推断</div>
+                        </div>
+                        <div class="ai-card">
+                            <div class="ai-card-label">最大飞行高度</div>
+                            <div class="ai-card-value">由 AI 自动推断</div>
+                        </div>
+                        <div class="ai-card">
+                            <div class="ai-card-label">最大水平速度</div>
+                            <div class="ai-card-value">由 AI 自动推断</div>
+                        </div>
+                        <div class="ai-card">
+                            <div class="ai-card-label">相机规格 / 抗风等级</div>
+                            <div class="ai-card-value">由 AI 自动生成</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ai-info-box">
+                <strong> 💡 AI 生成说明：</strong>
+                保存时，系统将根据您输入的无人机名称和序列号，自动识别机型系列并生成完整的规格参数。
+                AI 会智能分析名称中的关键字（如 Mavic、Mini、FPV 等）来推断无人机类型，
+                并基于该类型生成合理的性能参数。
+            </div>
+
+            <div class="form-group row mt-4">
+                <div class="col-sm-9 offset-sm-3">
+                    <button type="submit" class="btn btn-custom-primary mr-2">
+                        <span class="ai-icon">💾</span> 保存并生成 AI 属性
+                    </button>
+                    <a class="btn btn-custom-secondary" th:href="@{/drones}">
+                        <span style="font-size: 1.1rem;">←</span> 返回列表
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script th:src="@{/webjars/jquery/3.6.4/jquery.min.js}"></script>
+<script th:src="@{/webjars/bootstrap/4.6.2/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>

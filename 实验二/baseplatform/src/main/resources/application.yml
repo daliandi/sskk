@@ -1,0 +1,63 @@
+# =============================================================================
+# 无人机信息管理 — 公共配置
+# 数据库切换：默认 sqlite；MySQL 启动示例
+#   mvnw spring-boot:run -Dspring-boot.run.arguments="--spring.profiles.active=mysql"
+# =============================================================================
+server:
+  port: 9999
+
+spring:
+  application:
+    name: basePlatform
+  thymeleaf:
+    cache: false
+  profiles:
+    active: sqlite   # 初期版本使用 SQLite；改为 mysql 并配置下方连接即可切换
+# 公共配置：必须放在非 profile 限定文档中，否则 sqlite profile 下不会加载 Mapper XML
+mybatis:
+  # 显式路径（避免 ** 通配在部分环境不解析）；并与接口包路径对齐
+  mapper-locations:
+    - classpath:com/md/basePlatform/repository/mapper/DroneMapper.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    default-statement-timeout: 30
+
+logging:
+  level:
+    com.md.basePlatform: INFO
+
+---
+# SQLite（默认）
+spring:
+  profiles: sqlite
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    driver-class-name: org.sqlite.JDBC
+    # 默认使用工作目录下 drone.db（SQLite 不会自动创建多级目录；若需子目录请先创建或使用绝对路径）
+    url: jdbc:sqlite:${DRONE_SQLITE_PATH:drone.db}
+    username:
+    password:
+    schema: classpath:schema-sqlite.sql
+    initialization-mode: always
+    druid:
+      initial-size: 1
+      min-idle: 1
+      max-active: 8
+      test-while-idle: false
+
+---
+# MySQL（切换：--spring.profiles.active=mysql，并配置下方连接）
+spring:
+  profiles: mysql
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:drone_db}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:root}
+    schema: classpath:schema-mysql.sql
+    initialization-mode: always
+    druid:
+      initial-size: 2
+      min-idle: 2
+      max-active: 16

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>无人机信息管理系统</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/4.6.2/css/bootstrap.min.css}"/>
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding-bottom: 50px;
+        }
+        .main-container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            padding: 30px;
+            margin-top: 30px;
+        }
+        .page-header {
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 15px;
+            margin-bottom: 25px;
+        }
+        .page-title {
+            color: #333;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+        .tech-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            margin-right: 5px;
+        }
+        .search-box {
+            border-radius: 25px;
+            border: 2px solid #667eea;
+            padding: 10px 20px;
+            transition: all 0.3s;
+        }
+        .search-box:focus {
+            box-shadow: 0 0 15px rgba(102, 126, 234, 0.3);
+            border-color: #764ba2;
+        }
+        .drone-table {
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.08);
+        }
+        .drone-table thead {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .drone-table tbody tr {
+            transition: all 0.2s;
+        }
+        .drone-table tbody tr:hover {
+            background-color: #f8f9ff;
+            transform: scale(1.01);
+        }
+        .btn-custom-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            padding: 10px 25px;
+            border-radius: 25px;
+            transition: all 0.3s;
+        }
+        .btn-custom-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+            color: white;
+        }
+        .btn-action {
+            border-radius: 20px;
+            padding: 5px 15px;
+            font-size: 0.85rem;
+            margin: 2px;
+            transition: all 0.2s;
+        }
+        .btn-action:hover {
+            transform: translateY(-1px);
+        }
+        .modal-content {
+            border-radius: 15px;
+            border: none;
+        }
+        .modal-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px 15px 0 0;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .stat-number {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+        .stat-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+<div id="app" class="container">
+    <div class="main-container">
+        <div class="page-header d-flex justify-content-between align-items-center">
+            <div>
+                <h2 class="page-title"> 无人机信息管理系统</h2>
+                <p class="text-muted mb-2">
+                    <span class="tech-badge">Spring Boot 2.2</span>
+                    <span class="tech-badge">MyBatis</span>
+                    <span class="tech-badge">Shiro</span>
+                    <span class="tech-badge">Bootstrap 4</span>
+                    <span class="tech-badge">Vue 3</span>
+                    <span class="tech-badge" th:text="'DB: ' + ${activeDbProfile}">DB</span>
+                </p>
+            </div>
+            <a class="btn btn-custom-primary" th:href="@{/drones/new}">
+                <span style="font-size: 1.2rem;">➕</span> 新增无人机
+            </a>
+        </div>
+
+        <div th:if="${msg}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <strong>✓</strong> <span th:text="${msg}">提示</span>
+            <button type="button" class="close" data-dismiss="alert">&times;</button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <strong>✗</strong> <span th:text="${error}">错误</span>
+            <button type="button" class="close" data-dismiss="alert">&times;</button>
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="stat-number">{{ filteredDrones.length }}</div>
+                    <div class="stat-label">无人机总数</div>
+                </div>
+            </div>
+            <div class="col-md-8">
+                <div class="d-flex align-items-center h-100">
+                    <input v-model.trim="keyword" type="search" class="form-control search-box"
+                           placeholder="🔍 搜索无人机名称或序列号..."/>
+                </div>
+            </div>
+        </div>
+
+        <table class="table drone-table table-hover">
+            <thead>
+            <tr>
+                <th style="width: 60px;">ID</th>
+                <th>无人机名称</th>
+                <th>序列号</th>
+                <th>备注</th>
+                <th>创建时间</th>
+                <th style="width: 280px;">操作</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr v-for="d in filteredDrones" :key="d.id">
+                <td><strong style="color: #667eea;">{{ d.id }}</strong></td>
+                <td><span style="font-weight: 600;">{{ d.name }}</span></td>
+                <td><code>{{ d.serialNumber }}</code></td>
+                <td>{{ d.remark || '—' }}</td>
+                <td><small class="text-muted">{{ d.createdAt || '—' }}</small></td>
+                <td>
+                    <a class="btn btn-sm btn-action btn-outline-primary"
+                       :href="'/drones/' + d.id + '/edit'" title="编辑">
+                        ✏️ 编辑
+                    </a>
+                    <form :action="'/drones/delete/' + d.id" method="post" class="d-inline"
+                          @submit="confirmDelete">
+                        <button type="submit" class="btn btn-sm btn-action btn-outline-danger" title="删除">
+                            🗑️ 删除
+                        </button>
+                    </form>
+                    <button type="button" class="btn btn-sm btn-action btn-outline-info"
+                            @click="showAi(d)" title="查看 AI 属性">
+                        🤖 AI
+                    </button>
+                </td>
+            </tr>
+            <tr v-if="filteredDrones.length === 0">
+                <td colspan="6" class="text-center text-muted py-4">
+                    <span style="font-size: 3rem;"></span>
+                    <p class="mt-2">暂无匹配数据</p>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+
+    <div class="modal fade" id="aiModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">AI 规格属性</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="关闭">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <table v-if="aiRows.length" class="table table-sm table-bordered mb-0">
+                        <tbody>
+                        <tr v-for="row in aiRows" :key="row.key">
+                            <th style="width: 38%;">{{ row.key }}</th>
+                            <td>{{ row.value }}</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    <pre v-else-if="aiFallback" class="mb-0" style="white-space: pre-wrap;">{{ aiFallback }}</pre>
+                    <p v-else class="text-muted mb-0">暂无数据</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/webjars/jquery/3.6.4/jquery.min.js}"></script>
+<script th:src="@{/webjars/bootstrap/4.6.2/js/bootstrap.bundle.min.js}"></script>
+<script th:src="@{/webjars/vue/3.4.27/dist/vue.global.prod.js}"></script>
+<script th:inline="javascript">
+    const dronesData = /*[[${dronesJson}]]*/ '[]';
+</script>
+<script>
+    const { createApp } = Vue;
+    createApp({
+        data() {
+            return {
+                drones: [],
+                keyword: '',
+                aiRows: [],
+                aiFallback: ''
+            };
+        },
+        computed: {
+            filteredDrones() {
+                const kw = this.keyword.toLowerCase();
+                if (!kw) {
+                    return this.drones;
+                }
+                return this.drones.filter(d => {
+                    const name = (d.name || '').toLowerCase();
+                    const sn = (d.serialNumber || '').toLowerCase();
+                    return name.includes(kw) || sn.includes(kw);
+                });
+            }
+        },
+        mounted() {
+            try {
+                this.drones = typeof dronesData === 'string' ? JSON.parse(dronesData) : dronesData;
+            } catch (e) {
+                this.drones = [];
+            }
+        },
+        methods: {
+            confirmDelete(e) {
+                if (!confirm('确认删除？')) {
+                    e.preventDefault();
+                }
+            },
+            showAi(drone) {
+                this.aiRows = [];
+                this.aiFallback = '';
+                const raw = drone.aiAttributes || '';
+                if (!raw.trim()) {
+                    $('#aiModal').modal('show');
+                    return;
+                }
+                try {
+                    const o = JSON.parse(raw);
+                    if (o && typeof o === 'object' && !Array.isArray(o)) {
+                        this.aiRows = Object.keys(o).map(k => ({
+                            key: k,
+                            value: o[k] != null ? String(o[k]) : ''
+                        }));
+                    } else {
+                        this.aiFallback = raw;
+                    }
+                } catch (err) {
+                    this.aiFallback = raw;
+                }
+                $('#aiModal').modal('show');
+            }
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>
